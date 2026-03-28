@@ -1,0 +1,252 @@
+# {{ project_name }}
+
+> Gerado pelo [claude-bootstrap](https://github.com/{{ github_user }}/claude-bootstrap) em {{ generated_at }}
+
+---
+
+## Visão geral
+
+- **Tipo de projeto**: {{ project_type_label }}
+{% if stack.framework is defined and stack.framework %}
+- **Framework**: {{ stack.framework }}
+{% endif %}
+{% if stack.language is defined and stack.language %}
+- **Linguagem**: {{ stack.language }}
+{% endif %}
+{% if stack.package_manager is defined and stack.package_manager %}
+- **Package manager**: {{ stack.package_manager }}
+{% endif %}
+
+---
+
+## Skills ativas
+
+As skills abaixo estão disponíveis em `.claude/skills/`. O Claude deve consultá-las antes de executar tarefas relacionadas.
+
+{% for skill in active_skills %}
+- **{{ skill }}** → `.claude/skills/{{ skill }}/SKILL.md`
+{% endfor %}
+
+> Para atualizar as skills: `bash setup.sh --no-download` (regera CLAUDE.md) ou `bash setup.sh` (baixa versões mais recentes).
+
+---
+
+## Comandos principais
+
+{% if project_type == "web" %}
+```bash
+# Desenvolvimento
+{{ stack.package_manager | default("npm") }} run dev        # inicia servidor de dev
+{{ stack.package_manager | default("npm") }} run build      # build de produção
+{{ stack.package_manager | default("npm") }} run lint       # linting
+{{ stack.package_manager | default("npm") }} run test       # testes
+{{ stack.package_manager | default("npm") }} run typecheck  # checagem de tipos (se TypeScript)
+```
+{% elif project_type == "api" %}
+```bash
+# Desenvolvimento
+{% if stack.framework == "FastAPI" %}
+uvicorn main:app --reload         # servidor de dev
+uvicorn main:app --host 0.0.0.0   # produção local
+{% elif stack.framework == "Flask" %}
+flask run --debug                 # servidor de dev
+flask run --host 0.0.0.0          # produção local
+{% elif stack.framework == "Django" %}
+python manage.py runserver        # servidor de dev
+python manage.py migrate          # rodar migrations
+python manage.py makemigrations   # criar migrations
+{% else %}
+python main.py                    # executar aplicação
+{% endif %}
+
+# Testes
+pytest                            # todos os testes
+pytest -v                         # verbose
+pytest tests/test_especifico.py   # teste específico
+pytest --cov                      # com cobertura
+```
+{% elif project_type == "data-science" %}
+```bash
+# Ambiente
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# Execução
+jupyter lab                       # ambiente de notebooks
+jupyter nbconvert --to script notebook.ipynb  # converter notebook → script
+
+# Análise
+python -m pytest tests/           # testes de dados/modelos
+python train.py                   # treinar modelo (ajuste ao seu script)
+```
+{% elif project_type == "cli" %}
+```bash
+# Execução
+python -m {{ project_name | lower | replace(" ", "_") }}  # como módulo
+python main.py --help             # help da CLI
+
+# Distribuição
+pip install -e .                  # instalar em modo editável
+pip install build && python -m build  # gerar pacote
+```
+{% endif %}
+
+---
+
+## Arquitetura e convenções
+
+{% if project_type == "web" %}
+### Estrutura de componentes
+
+- Componentes em `src/components/` ou `components/`
+- Páginas em `src/pages/` ou `app/` (dependendo do framework)
+- Estilos: use CSS Modules, Tailwind ou o padrão do projeto — **não misture abordagens**
+- Estado global: use o padrão já estabelecido no projeto (Zustand, Pinia, Redux, etc.)
+
+### Padrões de código
+
+- Componentes: um arquivo por componente, nome em PascalCase
+- Hooks/composables: prefixo `use`, ex: `useAuth`, `useFetch`
+- Funções utilitárias em `lib/` ou `utils/`
+- Tipos TypeScript em `types/` ou colocados junto ao arquivo que os usa
+- Evite `any` — prefira tipos explícitos ou `unknown`
+
+### Fluxo de dados
+
+- Props fluem de pai para filho — evite prop drilling profundo
+- Efeitos colaterais (fetch, localStorage) ficam em hooks/composables
+- Mutação de estado compartilhado apenas pelo store global
+
+{% elif project_type == "api" %}
+### Estrutura de arquivos
+
+```
+.
+├── main.py / app.py      ← ponto de entrada
+├── routes/ ou views/     ← endpoints agrupados por domínio
+├── models/               ← modelos de dados / ORM
+├── schemas/              ← validação de entrada/saída (Pydantic, Marshmallow)
+├── services/             ← lógica de negócio (sem HTTP)
+├── repositories/         ← acesso ao banco de dados
+├── middleware/           ← autenticação, logging, CORS
+└── tests/                ← testes por módulo
+```
+
+### Padrões de código
+
+- Endpoints retornam respostas consistentes: `{"data": ..., "error": null}`
+- Erros HTTP mapeados semanticamente: 400 validação, 401 auth, 403 permissão, 404 not found, 500 erro interno
+- Nunca expor stack traces em respostas de produção
+- Variáveis de ambiente via `.env` + `python-dotenv` ou equivalente — **jamais hardcoded**
+- Logging estruturado (JSON) em produção
+
+### Segurança
+
+- Autenticação via JWT ou sessions — **nunca tokens em query strings**
+- Sanitize inputs antes de qualquer query ao banco
+- Rate limiting nos endpoints públicos
+- CORS configurado explicitamente (sem `*` em produção)
+
+{% elif project_type == "data-science" %}
+### Estrutura de projeto
+
+```
+.
+├── data/
+│   ├── raw/          ← dados originais (nunca modificados)
+│   ├── processed/    ← dados limpos e transformados
+│   └── external/     ← dados de fontes externas
+├── notebooks/        ← exploração e análise
+├── src/              ← código reutilizável (não notebooks)
+│   ├── features/     ← engenharia de features
+│   ├── models/       ← definição e treino de modelos
+│   └── visualization/
+├── models/           ← modelos serializados (.pkl, .pt, .onnx)
+└── reports/          ← outputs, gráficos, relatórios
+```
+
+### Boas práticas
+
+- Notebooks são para exploração — código de produção vai em `src/`
+- Fixe seeds de aleatoriedade (`random.seed`, `np.random.seed`, `torch.manual_seed`)
+- Registre experimentos: MLflow, W&B ou ao menos um `experiments.log`
+- Versione os dados junto com o código (DVC ou equivalente)
+- Documente hipóteses e resultados negativos — eles importam
+
+### Reprodutibilidade
+
+- `requirements.txt` ou `environment.yml` sempre atualizado
+- Use `make` ou scripts para orquestrar o pipeline: `make data`, `make train`, `make evaluate`
+- Containers (Docker) para garantir ambiente reproduzível
+
+{% elif project_type == "cli" %}
+### Estrutura
+
+```
+.
+├── main.py ou __main__.py   ← ponto de entrada
+├── cli.py                   ← definição dos comandos (Click, Typer, argparse)
+├── commands/                ← subcomandos agrupados
+├── lib/ ou utils/           ← lógica reutilizável
+└── tests/                   ← testes de integração e unitários
+```
+
+### Padrões
+
+- Use `Click` ou `Typer` para CLIs — evite `argparse` em projetos novos
+- `--help` em todo comando e subcomando
+- Saída: texto simples por padrão, `--json` para machine-readable
+- Erros: `stderr`, sucesso: `stdout`
+- Códigos de saída: 0 = sucesso, 1 = erro de uso, 2 = erro de execução
+
+{% endif %}
+
+---
+
+## Testes
+
+- Escreva testes **antes de considerar uma feature completa**
+- Cubra: caminho feliz + casos de borda + erros esperados
+- Mocks para I/O externo (banco, APIs, arquivos)
+{% if project_type == "web" %}
+- Testes de componente com Vitest/Jest + Testing Library
+- E2E com Playwright ou Cypress apenas para fluxos críticos
+{% elif project_type in ["api", "cli", "data-science"] %}
+- Unitários para funções de lógica pura
+- Integração para endpoints/fluxos completos
+- Fixtures reutilizáveis em `tests/conftest.py`
+{% endif %}
+
+---
+
+## Fluxo de trabalho com o Claude
+
+1. **Antes de implementar**: descreva o problema, não a solução
+2. **Contexto de arquivo**: sempre compartilhe os arquivos relevantes antes de pedir mudanças
+3. **Uma coisa por vez**: prefira pedidos focados a "refatore tudo"
+4. **Revise antes de aceitar**: o Claude pode sugerir abordagens diferentes das suas convenções — ajuste se necessário
+5. **Skills**: se uma tarefa envolve uma skill listada acima, mencione para o Claude consultá-la
+
+---
+
+## O que NÃO fazer
+
+- Não commite `.env`, secrets, chaves de API ou senhas
+- Não ignore falhas de teste — corrija antes de seguir
+{% if project_type == "web" %}
+- Não use `!important` no CSS sem justificativa
+- Não faça fetch direto em componentes — use hooks/services
+{% elif project_type == "api" %}
+- Não exponha detalhes de implementação em mensagens de erro
+- Não use `SELECT *` em queries de produção
+{% elif project_type == "data-science" %}
+- Não modifique dados em `data/raw/`
+- Não treine com dados de teste vazando no treino
+{% elif project_type == "cli" %}
+- Não leia de stdin sem indicar que está esperando input
+- Não escreva mensagens informativas em stdout (use stderr)
+{% endif %}
+
+---
+
+*Atualizado em {{ generated_at }} • [claude-bootstrap](https://github.com/{{ github_user }}/claude-bootstrap)*
